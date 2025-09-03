@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bugtong-Bugtong: Filipino Riddle Game</title>
+  <style>
+    :root{
+        --bg:#ebe1ca;
+        --card:#ffffff;
+        --accent:#524e49;
+        --muted:#666
+    }
+    body{
+        font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;
+        margin:0;
+        min-height:100vh;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        background:linear-gradient(180deg,var(--bg),#fff);
+        padding:24px
+    }
+    #game-container{
+        width:100%;
+        max-width:560px;
+        background:var(--card);
+        padding:28px;
+        border-radius:12px;
+        box-shadow:0 8px 30px rgba(0,0,0,.08);
+        text-align:center
+    }
+    h2#riddle-text{
+        margin:0 0 18px;
+        font-size:20px;
+        line-height:1.3;
+        cursor:pointer
+    }
+    .hint{
+        font-size:13px;
+        color:var(--muted);
+        margin-bottom:12px
+    }
+    #answer-input{
+        width:100%;
+        padding:12px 14px;
+        border-radius:8px;
+        border:1px solid #e6e6e6;
+        font-size:16px
+    }
+    .controls{
+        display:flex;
+        gap:10px;
+        margin-top:12px
+    }
+    button{
+        padding:10px 14px;
+        border-radius:8px;
+        border:0;background:var(--accent);
+        color:white;
+        font-weight:600;cursor:pointer
+    }
+    button.secondary{
+        background:#e6e6e6;
+        color:#333
+    }
+    #feedback{
+        min-height:44px;
+        margin-top:12px
+    }
+    .correct{
+        color:rgb(53, 58, 9);
+        font-weight:700
+    }
+    .wrong{
+        color:#fd1109;
+        font-weight:700
+    }
+    .small{
+        font-size:13px;
+        color:var(--muted)
+    }
+    footer{
+        margin-top:14px;
+        font-size:12px;
+        color:var(--muted)
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container" role="application" aria-labelledby="riddle-text">
+    <h2 id="riddle-text">Click here to reveal the first riddle!</h2>
+    <div class="hint">Tip: click the riddle to reveal. Answers are case-insensitive. Press Enter to submit.</div>
+    <input type="text" id="answer-input" placeholder="Enter your answer" aria-label="Answer input" autocomplete="off" />
+    <div class="controls">
+      <button id="submit-btn">Submit</button>
+      <button id="reveal-btn" class="secondary">Reveal Answer</button>
+      <button id="next-btn" class="secondary">Next Riddle</button>
+    </div>
+
+    <p id="feedback" aria-live="polite"></p>
+    <footer>Made with ❤️ — Tip: you can add or edit riddles in the <code>riddles</code> array inside the script.</footer>
+  </div>
+
+  <script>
+    // Riddle bank — each item can have multiple accepted answers (synonyms)
+    const riddles = [
+      { q: 'Hindi tao, hindi hayop, pero may roon ding buhok.', answers: ['mais','mais (corn)','corn'] },
+      { q: 'May dila, walang bibig; may paa, walang binti.', answers: ['sapatos','shoes'] },
+      { q: 'Hindi hari, hindi pari, nagdadamit ng sari-sari.', answers: ['bahay kubo','bahay-kubo','nipa hut','nipa'] },
+      { q: 'Dalawang batong itim, malayo ang nararating.', answers: ['mata','mata (eyes)'] },
+      { q: 'Bahay ni Gomez, punong-puno ng sipres.', answers: ['posporo','posporo (match)','match'] },
+      { q: 'Isang prinsesa, punong-puno ng mata.', answers: ['pinya','pineapple'] },
+      { q: 'Munting hayop na pangahas, dala-dala’y bahay na kubbas.', answers: ['pagong','turtle'] },
+
+      // 10 new ones
+      { q: 'May hagdan na paikot, hindi mo maakyat.', answers: ['kabibe','shell'] },
+      { q: 'Araw-gabi’y nakasilip, pero hindi naninilip.', answers: ['bintana','window'] },
+      { q: 'Isang kahon, laman ay ilaw; pag pumikit, dilim ang tanaw.', answers: ['mata','eye'] },
+      { q: 'May leeg walang ulo, may baywang walang tiyan.', answers: ['bote','bottle'] },
+      { q: 'Itim na batya, puti ang nilalaga.', answers: ['kaldero at kanin','kaldero','pot and rice'] },
+      { q: 'Bata pa’y may tungkod na, pag lumakad, nag-iingay pa.', answers: ['payong','umbrella'] },
+      { q: 'Dahon ang pakpak, hangin ang lakas.', answers: ['saranggola','kites','saranggola (kite)'] },
+      { q: 'Walang paa, nakakarating; walang bibig, nakakapagtanong.', answers: ['text','mensahe','message','sms'] },
+      { q: 'Isa lang ang dila, libo-libo ang salita.', answers: ['diksyonaryo','dictionary'] },
+      { q: 'Di man ibon, may pugad; di man ilog, may agos.', answers: ['kuryente','transformer','electrical transformer','post'] }
+    ];
+
+    let currentIndex = 0;
+    let revealed = false;
+
+    const riddleText = document.getElementById('riddle-text');
+    const answerInput = document.getElementById('answer-input');
+    const submitBtn = document.getElementById('submit-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const feedback = document.getElementById('feedback');
+    const revealBtn = document.getElementById('reveal-btn');
+
+    function normalize(s){
+      return s.trim().toLowerCase().replace(/[\u2018\u2019\u201c\u201d]/g, "").replace(/[^\p{L}\p{N}\s]/gu, "");
+    }
+
+    function showRiddle(){
+      revealed = false;
+      riddleText.textContent = riddles[currentIndex].q;
+      answerInput.value = '';
+      answerInput.focus();
+      feedback.textContent = '';
+    }
+
+    function checkAnswer(){
+      const user = normalize(answerInput.value);
+      if(!user){ feedback.innerHTML = '<span class="small">Please type an answer before submitting.</span>'; return; }
+
+      const accepted = riddles[currentIndex].answers.map(normalize);
+      if(accepted.includes(user)){
+        feedback.innerHTML = '<span class="correct">Tama! 🎉 — ' + riddles[currentIndex].answers[0] + '</span>';
+      } else {
+        // partial-match: check if user's answer contains or is contained by an accepted answer
+        const partial = accepted.some(a => a.includes(user) || user.includes(a));
+        if(partial){
+          feedback.innerHTML = '<span class="correct">Almost — accepted answer: ' + riddles[currentIndex].answers[0] + '</span>';
+        } else {
+          feedback.innerHTML = '<span class="wrong">Mali. Try again or click "Reveal Answer".</span>';
+        }
+      }
+    }
+
+    function revealAnswer(){
+      const correct = riddles[currentIndex].answers[0];
+      feedback.innerHTML = '<span class="correct">Sagót: ' + correct + '</span>';
+      revealed = true;
+    }
+
+    function nextRiddle(){
+      currentIndex = (currentIndex + 1) % riddles.length;
+      showRiddle();
+    }
+
+    // click riddle to reveal (toggle)
+    riddleText.addEventListener('click', () => {
+      if(!revealed){ showRiddle(); revealed = true; }
+    });
+
+    submitBtn.addEventListener('click', checkAnswer);
+    revealBtn.addEventListener('click', revealAnswer);
+    nextBtn.addEventListener('click', nextRiddle);
+
+    // allow Enter to submit answer
+    answerInput.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter'){
+        e.preventDefault();
+        checkAnswer();
+      }
+    });
+
+    // initialize
+    riddleText.textContent = 'Click here to reveal the first riddle!';
+  </script>
+</body>
+</html>
